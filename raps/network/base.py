@@ -196,9 +196,6 @@ def simulate_inter_job_congestion(network_model, jobs, legacy_cfg, debug=False):
     trace_quanta = jobs[0].trace_quanta if jobs else 0
 
     for job in jobs:
-        # Assuming job.current_run_time is 0 for this static simulation
-        job.current_run_time = 0
-        job.trace_start_time = 0
         net_tx = get_current_utilization(job.ntx_trace, job)
 
         job_loads = {}
