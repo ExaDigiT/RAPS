@@ -285,6 +285,7 @@ class Job:
             expected_run_time = int(np.round(expected_run_time * factor))
             assert self.start_time is not None
             self.end_time = self.start_time + expected_run_time
+            self.expected_run_time = expected_run_time
 
 
 class JobStatistics:
