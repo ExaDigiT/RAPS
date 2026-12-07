@@ -164,7 +164,7 @@ class Scheduler:
         else:
             nodes_required = first_job.nodes_required
 
-        sorted_running = sorted(running, key=lambda job: job.time_limit)
+        sorted_running = sorted(running, key=lambda job: job.start_time + job.time_limit)
 
         # Identify when we have enough nodes therefore the start time of the first_job in line
         shadow_time_end = 0
@@ -184,8 +184,7 @@ class Scheduler:
         if self.bfpolicy == BackfillType.NONE:
             pass
         elif self.bfpolicy == BackfillType.EASY:
-            queue[:] = sorted(queue, key=lambda job: job.submit_time)
-            return self.return_first_fit(queue, time_limit)
+            return self.return_first_fit(sorted(queue, key=lambda job: job.submit_time), time_limit)
         elif self.bfpolicy == BackfillType.FIRSTFIT:
             pass  # Stay with the prioritization!
             return self.return_first_fit(queue, time_limit)
