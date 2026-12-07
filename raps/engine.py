@@ -501,7 +501,7 @@ class Engine:
         if not replay:
             killed_jobs = [job for job in self.running if
                            job.end_time is not None
-                           and job.start_time + job.time_limit <= job.current_run_time]
+                           and job.current_run_time >= job.time_limit]
         else:
             killed_jobs = []
 
@@ -905,7 +905,7 @@ class Engine:
                     cursor = r
 
             # 1. Prepare Timestep:
-            completed_jobs, killed_jobs, need_reschedule = self.prepare_timestep(jobs=jobs)
+            completed_jobs, killed_jobs, need_reschedule = self.prepare_timestep(replay=replay, jobs=jobs)
 
             # 2. Identify eligible jobs and add them to the queue.
             has_new_additions = self.add_eligible_jobs_to_queue(jobs)
