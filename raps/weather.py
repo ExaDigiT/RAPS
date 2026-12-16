@@ -1,9 +1,23 @@
 import requests
 import urllib3
+import math
 from datetime import datetime
 
 # Disable SSL warnings when verify=False is used (temporary debugging purpose)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+
+def wet_bulb_stull(temp_c, rh_percent):
+    """
+    Wet-bulb temperature [degC] from air temperature [degC] and relative humidity [%], using Stull (2011),
+    J. Appl. Meteor. Climatol. 50, 2267. Fit for RH 5-99 % and T -20 to 50 degC at sea-level pressure
+    (error about 0.3 K); outside that range the value is clipped to the air temperature at most.
+    """
+    rh = min(max(rh_percent, 1.0), 100.0)
+    tw = (temp_c * math.atan(0.151977 * math.sqrt(rh + 8.313659))
+          + math.atan(temp_c + rh) - math.atan(rh - 1.676331)
+          + 0.00391838 * rh ** 1.5 * math.atan(0.023101 * rh) - 4.686035)
+    return min(tw, temp_c)
 
 
 class Weather:
@@ -80,7 +94,8 @@ class Weather:
 
         weather_url = "https://archive-api.open-meteo.com/v1/archive?" + \
                       f"latitude={self.lat}&longitude={self.lon}&" + \
-                      f"start_date={date}&end_date={date}&temperature_unit=celsius&hourly=temperature_2m"
+                      f"start_date={date}&end_date={date}&temperature_unit=celsius&" + \
+                      "hourly=temperature_2m,relative_humidity_2m"
         response = requests.get(weather_url, verify=False)  # Disable SSL verification temporarily
 
         # Check for successful response
@@ -90,14 +105,15 @@ class Weather:
                 if 'hourly' in data and 'temperature_2m' in data['hourly']:
                     times = data['hourly']['time']
                     temperatures = data['hourly']['temperature_2m']
+                    humidities = data['hourly'].get('relative_humidity_2m') or [None] * len(times)
 
-                    # Cache the weather data for fast lookup
+                    # Cache the wet-bulb temperature (what the cooling tower sees) for fast lookup
                     for i, time in enumerate(times):
-                        temp_celsius = temperatures[i]
-                        if temp_celsius is not None:  # Check if temperature data is valid
-                            self.weather_cache[time] = temp_celsius + 273.15  # Convert to Kelvin and store
-                        else:
-                            print(f"Warning: Missing temperature data for {time}. Skipping entry.")
+                        temp_celsius, rh = temperatures[i], humidities[i]
+                        if temp_celsius is None or rh is None:
+                            print(f"Warning: Missing temperature/humidity data for {time}. Skipping entry.")
+                            continue
+                        self.weather_cache[time] = wet_bulb_stull(temp_celsius, rh) + 273.15  # Kelvin
                 else:
                     print("Error fetching weather data.")
             except requests.exceptions.JSONDecodeError:
@@ -107,7 +123,7 @@ class Weather:
 
     def get_temperature(self, target_datetime):
         """
-        Get temperature for a specific datetime from cached data.
+        Get the wet-bulb temperature [K] for a specific datetime from cached data (None if unavailable).
         """
         if not self.has_coords:
             print("Error: Latitude and longitude are not set. Please provide valid ZIP code and country code.")
